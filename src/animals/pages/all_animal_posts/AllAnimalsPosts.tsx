@@ -3,19 +3,25 @@ import { CategorySelector } from "@components/index.ts";
 import { FilterIcon } from "@icons/index.ts";
 import * as S from "./allAnimalPosts.styles";
 import { animalPostFilters, type AnimalPostFilter } from "@animals/app/types/AnimalPost.types";
-import { useGetAnimalPostsQuery } from "@animals/app/api/animalPostsApi";
+import {
+  useGetAnimalPostsQuery,
+  useGetAnimalPostsForScrollInfiniteQuery,
+} from "@animals/app/api/animalPostsApi";
 import { ANIMAL_POST_FILTER_LABELS, animalPostTypeToFilter } from "@/animals/utils/AnimalFormUtils";
 import type { AnimalFilters as AnimalFiltersType } from "@animals/app/api/requests/animalPostRequests";
 import AnimalFilters from "@/animals/components/animal_filters/AnimalFilters";
 import Layout from "@/common/components/layout/Layout";
 import AnimalPostList from "@/animals/components/animal_post_list/AnimalPostList";
-const PAGE_SIZE = 10;
+import PaginatedSelector from "@/common/components/paginated/PaginatedSelector";
+import { useResponsivePagination } from "@/common/hooks/pagination/useResponsivePagination";
+import type { AnimalPostResponse } from "@animals/app/api/responses/animalPostResponses";
+
+const PAGE_SIZE = 8;
 
 function AllAnimalsPage() {
   const [selectedCategory, setSelectedCategory] = useState<AnimalPostFilter>("");
   const [appliedFilters, setAppliedFilters] = useState<AnimalFiltersType>({});
   const hasAppliedFilters = Object.values(appliedFilters).some((value) => value !== undefined);
-
   const [draftFilters, setDraftFilters] = useState<AnimalFiltersType>({});
 
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
@@ -34,18 +40,24 @@ function AllAnimalsPage() {
     setAppliedFilters({});
     setIsFiltersOpen(false);
   };
-  const {
-    data: animalPosts,
-    isError,
-    isLoading,
-  } = useGetAnimalPostsQuery({
+  const queryArgs = {
     type: animalPostTypeToFilter(selectedCategory),
     ...appliedFilters,
-    page: 0,
     size: PAGE_SIZE,
+  };
+  const pagination = useResponsivePagination<AnimalPostResponse>({
+    queryKey: JSON.stringify(queryArgs),
   });
-  const posts = animalPosts?.content ?? [];
-  const totalElements = animalPosts?.totalElements ?? 0;
+  const desktopQuery = useGetAnimalPostsQuery(
+    { ...queryArgs, page: pagination.pageIndex },
+    pagination.desktopQueryOptions,
+  );
+  const mobileQuery = useGetAnimalPostsForScrollInfiniteQuery(
+    queryArgs,
+    pagination.mobileQueryOptions,
+  );
+  const { items: posts, totalElements, isLoading, isError, desktopProps, mobileProps } =
+    pagination.getPagination({ desktop: desktopQuery, mobile: mobileQuery });
 
   return (
     <Layout
@@ -84,6 +96,11 @@ function AllAnimalsPage() {
       </S.FiltersContainer>
 
       <AnimalPostList posts={posts} />
+      <PaginatedSelector
+        resolution={pagination.resolution}
+        desktopProps={desktopProps}
+        mobileProps={mobileProps}
+      />
 
       <AnimalFilters
         isOpen={isFiltersOpen}

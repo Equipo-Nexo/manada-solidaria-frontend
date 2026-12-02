@@ -1,0 +1,1 @@
+export const PAGINATION_DESKTOP_MIN_WIDTH = 1200;
